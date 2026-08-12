@@ -36,7 +36,7 @@ if __name__ == "__main__":
     
     parser.add_argument(
         "--robot",
-        choices=["unitree_g1", "unitree_g1_with_hands", "booster_t1", "stanford_toddy", "fourier_n1", "engineai_pm01", "pal_talos"],
+        choices=["unitree_g1", "unitree_g1_with_hands", "booster_t1", "stanford_toddy", "fourier_n1", "engineai_pm01", "pal_talos", "booster_t2"],
         default="unitree_g1",
     )
     
@@ -62,7 +62,8 @@ if __name__ == "__main__":
     parser.add_argument(
         "--save_path",
         default=None,
-        help="Path to save the robot motion.",
+        help="Path to save the robot motion. "
+             "Defaults to output/<robot>/<motion_name>.pkl.",
     )
     
     parser.add_argument(
@@ -72,12 +73,15 @@ if __name__ == "__main__":
     )
     
     args = parser.parse_args()
-    
-    if args.save_path is not None:
-        save_dir = os.path.dirname(args.save_path)
-        if save_dir:  # Only create directory if it's not empty
-            os.makedirs(save_dir, exist_ok=True)
-        qpos_list = []
+
+    if args.save_path is None:
+        motion_name = pathlib.Path(args.bvh_file).stem
+        args.save_path = str(pathlib.Path("output") / args.robot / f"{motion_name}.pkl")
+
+    save_dir = os.path.dirname(args.save_path)
+    if save_dir:  # Only create directory if it's not empty
+        os.makedirs(save_dir, exist_ok=True)
+    qpos_list = []
 
     
     # Load SMPLX trajectory
@@ -93,14 +97,18 @@ if __name__ == "__main__":
 
     motion_fps = args.motion_fps
     
-    robot_motion_viewer = RobotMotionViewer(robot_type=args.robot,
-                                            motion_fps=motion_fps,
-                                            transparent_robot=0,
-                                            record_video=args.record_video,
-                                            video_path=args.video_path,
-                                            # video_width=2080,
-                                            # video_height=1170
-                                            )
+    if os.environ.get("DISPLAY") or args.record_video:
+        robot_motion_viewer = RobotMotionViewer(robot_type=args.robot,
+                                                motion_fps=motion_fps,
+                                                transparent_robot=0,
+                                                record_video=args.record_video,
+                                                video_path=args.video_path,
+                                                # video_width=2080,
+                                                # video_height=1170
+                                                )
+    else:
+        robot_motion_viewer = None
+        print("No DISPLAY detected; running retargeting without the MuJoCo viewer.")
     
     # FPS measurement variables
     fps_counter = 0
@@ -139,15 +147,16 @@ if __name__ == "__main__":
         
 
         # visualize
-        robot_motion_viewer.step(
-            root_pos=qpos[:3],
-            root_rot=qpos[3:7],
-            dof_pos=qpos[7:],
-            human_motion_data=retargeter.scaled_human_data,
-            rate_limit=args.rate_limit,
-            follow_camera=True,
-            # human_pos_offset=np.array([0.0, 0.0, 0.0])
-        )
+        if robot_motion_viewer is not None:
+            robot_motion_viewer.step(
+                root_pos=qpos[:3],
+                root_rot=qpos[3:7],
+                dof_pos=qpos[7:],
+                human_motion_data=retargeter.scaled_human_data,
+                rate_limit=args.rate_limit,
+                follow_camera=True,
+                # human_pos_offset=np.array([0.0, 0.0, 0.0])
+            )
 
         if args.loop:
             i = (i + 1) % len(lafan1_data_frames)
@@ -184,5 +193,6 @@ if __name__ == "__main__":
     # Close progress bar
     pbar.close()
     
-    robot_motion_viewer.close()
+    if robot_motion_viewer is not None:
+        robot_motion_viewer.close()
        

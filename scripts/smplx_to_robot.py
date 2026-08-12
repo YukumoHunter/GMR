@@ -32,7 +32,7 @@ if __name__ == "__main__":
         "--robot",
         choices=["unitree_g1", "unitree_g1_with_hands", "unitree_h1", "unitree_h1_2",
                  "booster_t1", "booster_t1_29dof","stanford_toddy", "fourier_n1", 
-                "engineai_pm01", "kuavo_s45", "hightorque_hi", "galaxea_r1pro", "berkeley_humanoid_lite", "booster_k1",
+                "engineai_pm01", "kuavo_s45", "hightorque_hi", "galaxea_r1pro", "berkeley_humanoid_lite", "booster_k1", "booster_t2",
                 "pnd_adam_lite", "openloong", "tienkung", "fourier_gr3"],
         default="unitree_g1",
     )
@@ -40,7 +40,8 @@ if __name__ == "__main__":
     parser.add_argument(
         "--save_path",
         default=None,
-        help="Path to save the robot motion.",
+        help="Path to save the robot motion. "
+             "Defaults to output/<robot>/<motion_name>.pkl.",
     )
     
     parser.add_argument(
@@ -87,11 +88,14 @@ if __name__ == "__main__":
         tgt_robot=args.robot,
     )
     
-    if args.save_path is not None:
-        save_dir = os.path.dirname(args.save_path)
-        if save_dir:
-            os.makedirs(save_dir, exist_ok=True)
-        qpos_list = []
+    if args.save_path is None:
+        motion_name = pathlib.Path(args.smplx_file).stem
+        args.save_path = str(pathlib.Path("output") / args.robot / f"{motion_name}.pkl")
+
+    save_dir = os.path.dirname(args.save_path)
+    if save_dir:
+        os.makedirs(save_dir, exist_ok=True)
+    qpos_list = []
 
     use_viewer = bool(os.environ.get("DISPLAY"))
     if use_viewer:

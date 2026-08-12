@@ -1,0 +1,62 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "general_motion_retargeting"
+version = "0.2.0"
+description = "General Motion Retargeting (GMR) for Humanoid Robots"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [{ name = "Yanjie Ze", email = "lastyanjieze@gmail.com" }]
+dependencies = [
+  "loop_rate_limiters",
+  "mink",
+  "mujoco",
+  "numpy",
+  "scipy",
+  "qpsolvers[proxqp]",
+  "rich",
+  "tqdm",
+  "opencv-python",
+  "natsort",
+  "psutil",
+  "protobuf",
+  "redis[hiredis]",
+  "imageio[ffmpeg]",
+]
+
+[project.urls]
+Homepage = "https://github.com/YanjieZe/GMR"
+
+[tool.setuptools.packages.find]
+include = ["general_motion_retargeting*"]
+
+# ---------------------------------------------------------------------------
+# pixi
+# ---------------------------------------------------------------------------
+
+[tool.pixi.workspace]
+channels = ["conda-forge"]
+platforms = ["linux-64"]
+
+[tool.pixi.dependencies]
+python = "3.10.*"
+# Resolves rendering issues with the system OpenGL/C++ runtime.
+libstdcxx-ng = "*"
+
+[tool.pixi.pypi-dependencies]
+general_motion_retargeting = { path = ".", editable = true }
+# Not on PyPI in a usable form; installed straight from source.
+smplx = { git = "https://github.com/vchoutas/smplx" }
+
+# Optional GUI dependencies, used by some of the visualization scripts.
+[tool.pixi.feature.gui.pypi-dependencies]
+PyQt6 = "*"
+PyQt6-Qt6 = "*"
+PyQt6-sip = "*"
+
+[tool.pixi.environments]
+default = { solve-group = "default" }
+gui = { features = ["gui"], solve-group = "default" }

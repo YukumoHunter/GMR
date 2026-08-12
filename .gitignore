@@ -97,6 +97,7 @@ dist/
 *.cache
 
 videos/
+output/
 PythonClient/
 
 TEST_MOTIONS_MY.md
@@ -112,3 +113,6 @@ batch_twist1_to_csv.py
 yaml_to_flat_csv.py
 
 compute_rotation.py
+motions/
+
+.pixi/

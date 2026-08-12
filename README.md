@@ -171,9 +171,10 @@ This repo is licensed under the [MIT License](LICENSE).
 | 15 | Tienkung `tienkung`  | Leg (2\*6) + Arm (2\*4) = 20 | ✅ | TBD | TBD | TBD |
 | 16 | PAL Robotics' Talos `pal_talos`  | Head (2) + Arm (2\*7) + Waist (2) + Leg (2\*6) = 30 | ✅ | TBD | TBD | TBD |
 | 17 | Fourier GR3 `fourier_gr3`  | Head (2) + Arm (2\*7) + Waist (3) + Leg (2\*6) = 31 | ✅ | TBD | TBD | TBD |
+| 18 | Booster T2 `booster_t2`  | Head (2) + Arm (2\*7) + Waist (3) + Leg (2\*6) = 31 | ✅ | ✅ | TBD | TBD |
 | More robots coming soon ! |
-| 18 | AgiBot A2 `agibot_a2` | TBD | TBD | TBD | TBD | TBD |
-| 19 | OpenLoong `openloong` | TBD | TBD | TBD | TBD | TBD |
+| 19 | AgiBot A2 `agibot_a2` | TBD | TBD | TBD | TBD | TBD |
+| 20 | OpenLoong `openloong` | TBD | TBD | TBD | TBD | TBD |
 
 
 
@@ -183,26 +184,28 @@ This repo is licensed under the [MIT License](LICENSE).
 > [!NOTE]
 > The code is tested on Ubuntu 22.04/20.04.
 
-First create your conda environment:
+GMR uses [pixi](https://pixi.sh) to manage its environment. If you don't have it yet:
 
 ```bash
-conda create -n gmr python=3.10 -y
-conda activate gmr
+curl -fsSL https://pixi.sh/install.sh | sh
 ```
 
-Then, install GMR:
+Then, from the repo root, create the environment (Python 3.10, all dependencies, and GMR itself as an editable install):
 
 ```bash
-pip install -e .
+pixi install
+```
+
+Run any command inside the environment with `pixi run`, e.g. `pixi run python scripts/bvh_to_robot.py ...`, or enter a shell with `pixi shell`. All commands in this README assume you are inside that environment.
+
+Some visualization scripts additionally need PyQt6, which lives in the optional `gui` environment:
+
+```bash
+pixi install -e gui
+pixi run -e gui python scripts/mujoco_xsens_bvh_view.py ...
 ```
 
 After installing SMPLX, change `ext` in `smplx/body_models.py` from `npz` to `pkl` if you are using SMPL-X pkl files.
-
-And to resolve some possible rendering issues:
-
-```bash
-conda install -c conda-forge libstdcxx-ng -y
-```
 
 ## Data Preparation
 
@@ -244,8 +247,7 @@ Install PICO SDK:
         then you should see `xrobotoolkit-pc-service` in your APPs. remember to start this app before you do teleopperation.
     - Build PICO PC Service SDK and Python SDK for PICO streaming:
         ```bash
-        conda activate gmr
-
+        # Run inside the pixi environment (`pixi shell` from the GMR repo root).
         git clone https://github.com/YanjieZe/XRoboToolkit-PC-Service-Pybind.git
         cd XRoboToolkit-PC-Service-Pybind
 
@@ -265,7 +267,7 @@ Install PICO SDK:
         # rm -rf tmp
 
         # Build the project
-        conda install -c conda-forge pybind11
+        pip install pybind11
         pip uninstall -y xrobotoolkit_sdk
         python setup.py install
         ```
@@ -353,10 +355,11 @@ By default there is no visualization for batch retargeting.
 
 #### Visualize Xsens BVH Data using MuJoCo
 
-Install PyQt6:
+PyQt6 is required; it is provided by the optional `gui` environment:
 ```bash
-pip install PyQt6 PyQt6-Qt6 PyQt6-sip
+pixi install -e gui
 ```
+Prefix the commands below with `pixi run -e gui`.
 
 
 ```bash
@@ -381,7 +384,7 @@ python general_motion_retargeting/utils/xsens_vendor/mujoco_xsens_bvh_view.py \
 
 - `--scale` is used to set the scaling value of the displacement, which depends on the relationship between the unit used for the displacement in the dataset and the meter.
 
-- ##### Before using it, you must install PyQt6. `pip install PyQt6`
+- ##### Before using it, you must have PyQt6, i.e. run it in the `gui` environment (`pixi run -e gui ...`, see above).
 - ##### Upon executing this command, a UI interface will be launched, enabling you to adjust the angle values for each channel in the x, y, and z directions of every joint. After completing the adjustments, click the `"Apply and Preview"` button, which will generate an `offset.json` file locally and perform a MuJoCo visualization playback of the BVH file. When running `xsens_bvh_to_robot.py`, it will read the data from this JSON file. Therefore, you need to execute `mujoco_xsens_bvh_view.py` prior to using `xsens_bvh_to_robot.py` for motion retargeting, to ensure that the `offset.json` file exists locally.
 
 #### Retarget a single motion:
@@ -438,8 +441,7 @@ The `xsens_mvn_robot_python` library parses the Xsens MVN network datagram (Posi
 git clone https://github.com/jiminghe/xsens_mvn_robot_python.git
 cd xsens_mvn_robot_python
 
-# Install the matching wheel for your Python version
-# Example for Python 3.10:
+# Install the matching wheel for your Python version (the pixi env uses Python 3.10)
 pip install xsens_mvn_robot_python-*-cp310-*.whl
 ```
 
@@ -469,14 +471,11 @@ Launch **Xsens MVN Software** on either Windows or Linux. You can stream from a 
 
 #### 3. Run the GMR Live Streaming Script
 
-With the Xsens MVN Network Streamer active and the conda environment loaded, run the live-streaming retargeting script. A MuJoCo window will open showing the retargeted Unitree G1 robot mirroring your movements in real time.
+With the Xsens MVN Network Streamer active and the pixi environment loaded, run the live-streaming retargeting script. A MuJoCo window will open showing the retargeted Unitree G1 robot mirroring your movements in real time.
 
 ```bash
-# Activate the GMR environment
-conda activate gmr
-
-# Run the Xsens live streaming retargeting script
-python scripts/xsens_live_streaming.py
+# Run the Xsens live streaming retargeting script inside the GMR environment
+pixi run python scripts/xsens_live_streaming.py
 ```
 
 ### Retargeting from FBX (OptiTrack) to Robot
@@ -485,9 +484,9 @@ python scripts/xsens_live_streaming.py
 
 Retarget a single motion:
 
-1. Install `fbx_sdk` by following [these instructions](https://github.com/nv-tlabs/ASE/tree/main/ase/poselib#importing-from-fbx) and [these instructions](https://github.com/nv-tlabs/ASE/issues/61#issuecomment-2670315114). You will probably need a new conda environment for this.
+1. Install `fbx_sdk` by following [these instructions](https://github.com/nv-tlabs/ASE/tree/main/ase/poselib#importing-from-fbx) and [these instructions](https://github.com/nv-tlabs/ASE/issues/61#issuecomment-2670315114). You will probably need a separate environment for this.
 
-2. Activate the conda environment where you installed `fbx_sdk`.
+2. Activate the environment where you installed `fbx_sdk`.
 Use the following command to extract motion data from your `.fbx` file:
 
 ```bash
@@ -498,9 +497,8 @@ python poselib/fbx_importer.py --input <path_to_fbx_file.fbx> --output <path_to_
 3. Then, run the command below to retarget the extracted motion data to your robot:
 
 ```bash
-conda activate gmr
 # single motion
-python scripts/fbx_offline_to_robot.py --motion_file <path_to_saved_motion_data.pkl> --robot <path_to_robot_data> --save_path <path_to_save_robot_data.pkl> --rate_limit
+pixi run python scripts/fbx_offline_to_robot.py --motion_file <path_to_saved_motion_data.pkl> --robot <path_to_robot_data> --save_path <path_to_save_robot_data.pkl> --rate_limit
 ```
 
 By default you should see the visualization of the retargeted robot motion in a mujoco window. 

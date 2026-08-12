@@ -6,12 +6,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This is a Python package for motion retargeting to humanoid robots. Install in development mode:
 
+The project uses [pixi](https://pixi.sh). The environment (Python 3.10, all
+dependencies, and GMR itself as an editable install) is defined in
+`pyproject.toml`:
+
 ```bash
-conda create -n gmr python=3.10 -y
-conda activate gmr
-pip install -e .
-conda install -c conda-forge libstdcxx-ng -y
+pixi install
 ```
+
+Run commands inside the environment with `pixi run <cmd>`, or enter a shell with
+`pixi shell`. Scripts needing PyQt6 use the optional `gui` environment:
+`pixi run -e gui <cmd>`.
 
 ## Code Architecture
 

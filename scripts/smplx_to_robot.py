@@ -87,12 +87,24 @@ if __name__ == "__main__":
         tgt_robot=args.robot,
     )
     
-    robot_motion_viewer = RobotMotionViewer(robot_type=args.robot,
-                                            motion_fps=aligned_fps,
-                                            transparent_robot=0,
-                                            record_video=args.record_video,
-                                            video_path=f"videos/{args.robot}_{args.smplx_file.split('/')[-1].split('.')[0]}.mp4",)
-    
+    if args.save_path is not None:
+        save_dir = os.path.dirname(args.save_path)
+        if save_dir:
+            os.makedirs(save_dir, exist_ok=True)
+        qpos_list = []
+
+    use_viewer = bool(os.environ.get("DISPLAY"))
+    if use_viewer:
+        robot_motion_viewer = RobotMotionViewer(
+            robot_type=args.robot,
+            motion_fps=aligned_fps,
+            transparent_robot=0,
+            record_video=args.record_video,
+            video_path=f"videos/{args.robot}_{args.smplx_file.split('/')[-1].split('.')[0]}.mp4",
+        )
+    else:
+        robot_motion_viewer = None
+        print("No DISPLAY detected; running retargeting without the MuJoCo viewer.")
 
     curr_frame = 0
     # FPS measurement variables
@@ -100,14 +112,8 @@ if __name__ == "__main__":
     fps_start_time = time.time()
     fps_display_interval = 2.0  # Display FPS every 2 seconds
     
-    if args.save_path is not None:
-        save_dir = os.path.dirname(args.save_path)
-        if save_dir:  # Only create directory if it's not empty
-            os.makedirs(save_dir, exist_ok=True)
-        qpos_list = []
-    
     # Start the viewer
-    i = 0
+    i = -1
 
     while True:
         if args.loop:
@@ -133,17 +139,18 @@ if __name__ == "__main__":
         qpos = retarget.retarget(smplx_data)
 
         # visualize
-        robot_motion_viewer.step(
-            root_pos=qpos[:3],
-            root_rot=qpos[3:7],
-            dof_pos=qpos[7:],
-            human_motion_data=retarget.scaled_human_data,
-            # human_motion_data=smplx_data,
-            human_pos_offset=np.array([0.0, 0.0, 0.0]),
-            show_human_body_name=False,
-            rate_limit=args.rate_limit,
-            follow_camera=False,
-        )
+        if robot_motion_viewer is not None:
+            robot_motion_viewer.step(
+                root_pos=qpos[:3],
+                root_rot=qpos[3:7],
+                dof_pos=qpos[7:],
+                human_motion_data=retarget.scaled_human_data,
+                # human_motion_data=smplx_data,
+                human_pos_offset=np.array([0.0, 0.0, 0.0]),
+                show_human_body_name=False,
+                rate_limit=args.rate_limit,
+                follow_camera=False,
+            )
         if args.save_path is not None:
             qpos_list.append(qpos)
             
@@ -153,6 +160,29 @@ if __name__ == "__main__":
         # save from wxyz to xyzw
         root_rot = np.array([qpos[3:7][[1,2,3,0]] for qpos in qpos_list])
         dof_pos = np.array([qpos[7:] for qpos in qpos_list])
+
+        # Match the dataset converter's grounding pass: preserve relative
+        # vertical motion while placing the trajectory's lowest foot on Z=0.
+        import mujoco
+        from general_motion_retargeting import ROBOT_XML_DICT
+
+        model = mujoco.MjModel.from_xml_path(str(ROBOT_XML_DICT[args.robot]))
+        data = mujoco.MjData(model)
+        foot_ids = [
+            body_id
+            for body_id in range(1, model.nbody)
+            if "foot" in model.body(body_id).name.lower()
+        ]
+        lowest_foot_height = np.inf
+        for pos, quat_xyzw, joints in zip(root_pos, root_rot, dof_pos):
+            data.qpos[:3] = pos
+            data.qpos[3:7] = quat_xyzw[[3, 0, 1, 2]]
+            data.qpos[7:] = joints
+            mujoco.mj_forward(model, data)
+            body_ids = foot_ids or range(1, model.nbody)
+            lowest_foot_height = min(lowest_foot_height, data.xpos[body_ids, 2].min())
+        root_pos[:, 2] -= lowest_foot_height
+
         local_body_pos = None
         body_names = None
         
@@ -170,4 +200,5 @@ if __name__ == "__main__":
             
       
     
-    robot_motion_viewer.close()
+    if robot_motion_viewer is not None:
+        robot_motion_viewer.close()
